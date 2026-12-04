@@ -97,6 +97,8 @@ typedef enum chiaki_holepunch_port_type_t
 CHIAKI_EXPORT void chiaki_holepunch_set_ca_file(const char *path);
 CHIAKI_EXPORT void chiaki_holepunch_curl_ca(void *curl);
 CHIAKI_EXPORT const char *chiaki_holepunch_ca_file_path(void);
+/** iOS: ma HTTP + so giay Sony yeu cau cho (X-PSN-RETRY-INTERVAL-MIN) cua lan bat tay websocket gan nhat */
+CHIAKI_EXPORT void chiaki_holepunch_ws_tra_loi(int *ma_http, int *cho_giay);
 
 CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_list_devices(
     const char* psn_oauth2_token,

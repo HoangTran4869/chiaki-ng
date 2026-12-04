@@ -2176,10 +2176,25 @@ static int websocket_transfer_progress(void *user, curl_off_t total_down, curl_o
     return chiaki_aia_should_stop(user) ? 1 : 0;
 }
 
+static int g_ws_ma_http = 0, g_ws_cho_giay = 0;
+CHIAKI_EXPORT void chiaki_holepunch_ws_tra_loi(int *ma_http, int *cho_giay)
+{
+    if(ma_http) *ma_http = g_ws_ma_http;
+    if(cho_giay) *cho_giay = g_ws_cho_giay;
+    g_ws_ma_http = 0; g_ws_cho_giay = 0;   // doc xong thi xoa
+}
 static size_t ws_ghi_header_cb(char *buf, size_t size, size_t n, void *user)
 {
     size_t len = size * n;
     ChiakiLog *log = user;
+    if(len > 12 && strncmp(buf, "HTTP/", 5) == 0)
+    {
+        const char *sp = memchr(buf, ' ', len);
+        g_ws_ma_http = sp ? atoi(sp + 1) : 0;
+        g_ws_cho_giay = 0;
+    }
+    if(len > 26 && (strncmp(buf, "X-PSN-RETRY-INTERVAL-MIN:", 25) == 0 || strncmp(buf, "x-psn-retry-interval-min:", 25) == 0))
+        g_ws_cho_giay = atoi(buf + 25);
     bool bo = len >= 10 && (buf[0] == 's' || buf[0] == 'S') && (buf[3] == '-');   // bo "Set-Cookie"
     if(len > 2 && len < 400 && !bo)
         CHIAKI_LOGI(log, "ws tra loi: %.*s", (int)(len > 2 ? len - 2 : len), buf);

@@ -479,6 +479,7 @@ void *cn_ket_noi_psn(const char *token, const char *duid_hex, const uint8_t tai_
 	p->am_thanh = am_thanh;
 	chiaki_controller_state_set_idle(&p->tay_cam);
 
+	chiaki_holepunch_ws_tra_loi(NULL, NULL);   // xoa ket qua cu
 	ChiakiHolepunchSession hp = chiaki_holepunch_session_init(token, &g_log);
 	if(!hp)
 	{
@@ -514,6 +515,17 @@ void *cn_ket_noi_psn(const char *token, const char *duid_hex, const uint8_t tai_
 	{
 		// tao phien PSN bi tu choi (HTTP) = ma dang nhap het han; buoc khac -> theo buoc dang lam
 		*ma_loi = (buoc_loi == CN_LOI_PSN_HET_HAN && err != CHIAKI_ERR_HTTP_NONOK) ? CN_LOI_KHAC : buoc_loi;
+		// 1.1.10: may chu thong bao cua Sony tra 403 (kem thoi gian cho) -> bao rieng
+		int ma_http = 0, cho = 0;
+		chiaki_holepunch_ws_tra_loi(&ma_http, &cho);
+		if(buoc_loi == CN_LOI_PSN_HET_HAN && ma_http == 403)
+		{
+			*ma_loi = CN_LOI_SONY_TU_CHOI;
+			snprintf(loi, loi_size, "%d", cho);
+			chiaki_holepunch_session_fini(hp);
+			free(p);
+			return NULL;
+		}
 		snprintf(loi, loi_size, "%s", chiaki_error_string(err));
 		chiaki_holepunch_session_fini(hp);
 		free(p);

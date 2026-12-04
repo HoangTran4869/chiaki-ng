@@ -29,7 +29,8 @@ enum
 	CN_LOI_KHAC = 1,
 	CN_LOI_HOLEPUNCH = 2,          // mang khong duc lo duoc (goi y bat UPnP)
 	CN_LOI_KHONG_DANH_THUC = 3,    // PS5 khong tra loi / khong danh thuc duoc
-	CN_LOI_PSN_HET_HAN = 4         // ma dang nhap PSN het han
+	CN_LOI_PSN_HET_HAN = 4,        // ma dang nhap PSN het han
+	CN_LOI_SONY_TU_CHOI = 5        // may chu thong bao Sony tra 403 (loi = so giay Sony yeu cau cho)
 };
 
 typedef void (*cn_ham_nhat_ky)(int muc, const char *tin, void *user);
