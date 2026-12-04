@@ -405,6 +405,11 @@ int cn_tim_ps5(int mili_giay, cn_ham_thay_may thay, void *user)
 // holepunch_session_init -> upnp_discover -> session_create -> create_offer -> session_start(duid) -> punch_hole(CTRL)
 // -> chiaki_session_init (holepunch_session + psn_account_id) -> start. Thu vien tu dang ky + tu duc lo DATA.
 
+void cn_nhat_ky_chi_tiet(bool bat)
+{
+	g_log.level_mask = bat ? CHIAKI_LOG_ALL : (CHIAKI_LOG_ALL & ~CHIAKI_LOG_VERBOSE);
+}
+
 void cn_dat_ca(const char *duong_dan)
 {
 	chiaki_holepunch_set_ca_file(duong_dan);
