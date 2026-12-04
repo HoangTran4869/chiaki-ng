@@ -459,12 +459,27 @@ static ChiakiErrorCode send_response_ps(Session *session, uint8_t *req, chiaki_s
 static ChiakiErrorCode send_responseto_ps(Session *session, uint8_t *req, chiaki_socket_t *sock,
     Candidate *candidate, struct sockaddr *addr, socklen_t len);
 
+// iOS (Dich Phu De Game): libcurl + OpenSSL tren iPhone khong co kho chung chi goc mac dinh -> moi HTTPS toi PSN loi.
+// Ung dung dua duong dan tep chung chi goc (cacert.pem kem trong ung dung) -> gan cho moi ket noi curl. Khong goi = nhu cu.
+static char *g_chiaki_ca_file = NULL;
+CHIAKI_EXPORT void chiaki_holepunch_set_ca_file(const char *path)
+{
+    free(g_chiaki_ca_file);
+    g_chiaki_ca_file = (path && *path) ? strdup(path) : NULL;
+}
+CHIAKI_EXPORT void chiaki_holepunch_curl_ca(void *curl)
+{
+    if(curl && g_chiaki_ca_file)
+        curl_easy_setopt((CURL *)curl, CURLOPT_CAINFO, g_chiaki_ca_file);
+}
+
 CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_list_devices(
     const char* psn_oauth2_token, ChiakiHolepunchConsoleType console_type,
     ChiakiHolepunchDeviceInfo **devices, size_t *device_count,
     ChiakiLog *log)
 {
     CURL *curl = curl_easy_init();
+    if(curl) chiaki_holepunch_curl_ca(curl);
     if(!curl)
     {
         CHIAKI_LOGE(log, "Curl could not init");
@@ -1292,6 +1307,8 @@ static ChiakiErrorCode http_ps4_session_wakeup(Session *session)
     };
 
     CURL *curl = curl_easy_init();
+
+    if(curl) chiaki_holepunch_curl_ca(curl);
     if(!curl)
     {
         CHIAKI_LOGE(session->log, "Curl could not init");
@@ -1435,6 +1452,8 @@ static ChiakiErrorCode http_ps4_session_wakeup(Session *session)
         session->session_id);
 
     curl = curl_easy_init();
+
+    if(curl) chiaki_holepunch_curl_ca(curl);
     if(!curl)
     {
         CHIAKI_LOGE(session->log, "Curl could not init");
@@ -1969,6 +1988,8 @@ static ChiakiErrorCode get_websocket_fqdn(Session *session, char **fqdn)
     };
 
     CURL *curl = curl_easy_init();
+
+    if(curl) chiaki_holepunch_curl_ca(curl);
     if(!curl)
     {
         CHIAKI_LOGE(session->log, "Curl could not init");
@@ -2164,6 +2185,8 @@ static void* websocket_thread_func(void *user) {
     snprintf(ws_url, sizeof(ws_url), "wss://%s/np/pushNotification", session->ws_fqdn);
 
     CURL* curl = curl_easy_init();
+
+    if(curl) chiaki_holepunch_curl_ca(curl);
     if(!curl)
     {
         CHIAKI_LOGE(session->log, "Curl could not init");
@@ -3180,6 +3203,8 @@ static ChiakiErrorCode http_create_session(Session *session)
     };
 
     CURL* curl = curl_easy_init();
+
+    if(curl) chiaki_holepunch_curl_ca(curl);
     if(!curl)
     {
         free(response_data.data);
@@ -3306,6 +3331,8 @@ static ChiakiErrorCode http_check_session(Session *session, bool viewurl)
     };
 
     CURL* curl = curl_easy_init();
+
+    if(curl) chiaki_holepunch_curl_ca(curl);
     if(!curl)
     {
         free(response_data.data);
@@ -3425,6 +3452,8 @@ static ChiakiErrorCode http_start_session(Session *session)
     };
 
     CURL *curl = curl_easy_init();
+
+    if(curl) chiaki_holepunch_curl_ca(curl);
     if(!curl)
     {
         free(response_data.data);
@@ -3546,6 +3575,7 @@ static ChiakiErrorCode http_send_session_message(Session *session, SessionMessag
     );
     CHIAKI_LOGV(session->log, "Message to send: %s", msg_buf);
     CURL *curl = curl_easy_init();
+    if(curl) chiaki_holepunch_curl_ca(curl);
     if(!curl)
     {
         free(payload_str);
@@ -3627,6 +3657,8 @@ static ChiakiErrorCode deleteSession(Session *session)
     snprintf(url, sizeof(url), delete_messsage_url_fmt, session->session_id);
 
     CURL *curl = curl_easy_init();
+
+    if(curl) chiaki_holepunch_curl_ca(curl);
     if(!curl)
     {
         free(response_data.data);
@@ -5981,6 +6013,7 @@ static ChiakiErrorCode get_stun_servers(Session *session)
     ChiakiErrorCode err = CHIAKI_ERR_SUCCESS;
     const char STUN_HOSTS_URL[] = "https://raw.githubusercontent.com/pradt2/always-online-stun/master/valid_hosts.txt";
     CURL *curl = curl_easy_init();
+    if(curl) chiaki_holepunch_curl_ca(curl);
     if(!curl)
     {
         CHIAKI_LOGE(session->log, "Curl could not init");
@@ -6069,6 +6102,7 @@ static ChiakiErrorCode get_stun_servers(Session *session)
     curl = NULL;
     const char STUN_HOSTS_URL_IPV6[] = "https://raw.githubusercontent.com/pradt2/always-online-stun/master/valid_ipv6s.txt";
     curl = curl_easy_init();
+    if(curl) chiaki_holepunch_curl_ca(curl);
     if(!curl)
     {
         CHIAKI_LOGE(session->log, "Curl could not init");

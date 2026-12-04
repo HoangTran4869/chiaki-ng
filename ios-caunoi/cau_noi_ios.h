@@ -69,6 +69,8 @@ int cn_tim_ps5(int mili_giay, cn_ham_thay_may thay, void *user);
 // PCM 16-bit xen ke kenh (so_mau = so mau moi kenh). Chi dung trong luc goi.
 typedef void (*cn_ham_am_thanh)(const int16_t *pcm, size_t so_mau, int so_kenh, int tan_so, void *user);
 typedef void (*cn_ham_ps5_psn)(const char *duid_hex, const char *ten, bool bat_choi_tu_xa, void *user);
+// tep chung chi goc (PEM) cho ket noi HTTPS toi PSN (iPhone khong co kho mac dinh cho OpenSSL). Goi 1 lan sau cn_khoi_dong.
+void cn_dat_ca(const char *duong_dan);
 // liet ke PS5 gan voi tai khoan PSN (chan, goi o luong phu). 0 = ok, 2 = ma PSN bi tu choi (het han), 1 = loi khac
 int cn_ds_ps5_psn(const char *token, cn_ham_ps5_psn thay, void *user, char *loi, size_t loi_size);
 // mo phien qua Internet (chan toi khi duc lo xong, goi o luong phu). NULL = loi (ma_loi = CN_LOI_*)

@@ -93,6 +93,10 @@ typedef enum chiaki_holepunch_port_type_t
  * @param[in] log logging instance to use
  * @return CHIAKI_ERR_SUCCESS on success, otherwise another error code
 */
+/** iOS: duong dan tep chung chi goc (PEM) cho moi ket noi HTTPS/WSS cua curl (NULL = mac dinh) */
+CHIAKI_EXPORT void chiaki_holepunch_set_ca_file(const char *path);
+CHIAKI_EXPORT void chiaki_holepunch_curl_ca(void *curl);
+
 CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_list_devices(
     const char* psn_oauth2_token,
     ChiakiHolepunchConsoleType console_type, ChiakiHolepunchDeviceInfo** devices,
