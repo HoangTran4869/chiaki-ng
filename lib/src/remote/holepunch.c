@@ -2201,6 +2201,33 @@ static size_t ws_ghi_header_cb(char *buf, size_t size, size_t n, void *user)
     return len;
 }
 
+// iOS: ghi cac dong yeu cau gui di khi bat tay websocket (che "Authorization") de so voi ban may tinh
+static int ws_ghi_gui_cb(CURL *h, curl_infotype loai, char *data, size_t len, void *user)
+{
+    (void)h;
+    ChiakiLog *log = user;
+    if(loai == CURLINFO_TEXT && len < 300)
+        CHIAKI_LOGI(log, "ws curl: %.*s", (int)(len && data[len - 1] == '\n' ? len - 1 : len), data);
+    if(loai != CURLINFO_HEADER_OUT)
+        return 0;
+    size_t i = 0;
+    while(i < len)
+    {
+        size_t j = i;
+        while(j < len && data[j] != '\r' && data[j] != '\n') j++;
+        if(j > i)
+        {
+            if((j - i) > 14 && (data[i] == 'A' || data[i] == 'a') && strncmp(data + i + 1, "uthorization", 12) == 0)
+                CHIAKI_LOGI(log, "ws gui: Authorization: Bearer <an> (dai %d)", (int)(j - i));
+            else
+                CHIAKI_LOGI(log, "ws gui: %.*s", (int)(j - i), data + i);
+        }
+        while(j < len && (data[j] == '\r' || data[j] == '\n')) j++;
+        i = j;
+    }
+    return 0;
+}
+
 static void* websocket_thread_func(void *user) {
     Session* session = (Session*) user;
     ChiakiAiaControl recovery_control = {
@@ -2243,6 +2270,9 @@ static void* websocket_thread_func(void *user) {
     {
         curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, ws_ghi_header_cb);
         curl_easy_setopt(curl, CURLOPT_HEADERDATA, session->log);
+        curl_easy_setopt(curl, CURLOPT_DEBUGFUNCTION, ws_ghi_gui_cb);
+        curl_easy_setopt(curl, CURLOPT_DEBUGDATA, session->log);
+        curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
     }
     if(res != CURLE_OK)
         CHIAKI_LOGW(session->log, "websocket_thread_func: CURL setopt CURLOPT_HTTPHEADER failed with CURL error %s", curl_easy_strerror(res));
