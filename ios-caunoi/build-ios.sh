@@ -9,12 +9,14 @@ OUT="$ROOT/build-ios"
 MIN=16.0
 OPENSSL_VER=3.0.15
 LIBEVENT_VER=2.1.12-stable
+OPUS_VER=1.5.2   # 1.1.10: am thanh game khi choi tu xa (giai ma Opus)
 JOBS=$(sysctl -n hw.ncpu)
 POLICY="-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
 
 mkdir -p "$OUT/src"
 cd "$OUT/src"
 [ -f openssl.tgz ] || curl -sSfL -o openssl.tgz "https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL_VER/openssl-$OPENSSL_VER.tar.gz"
+[ -f opus.tgz ] || curl -sSfL -o opus.tgz "https://github.com/xiph/opus/archive/refs/tags/v$OPUS_VER.tar.gz"
 [ -f libevent.tgz ] || curl -sSfL -o libevent.tgz "https://github.com/libevent/libevent/releases/download/release-$LIBEVENT_VER/libevent-$LIBEVENT_VER.tar.gz"
 
 build_one() {
@@ -53,6 +55,15 @@ build_one() {
 	cmake --build "$OUT/src/lev-$SDK/b" --target install -j"$JOBS" > /dev/null
 	echo "::endgroup::"
 
+	echo "::group::opus ($SDK)"
+	rm -rf "$OUT/src/opus-$SDK" && mkdir "$OUT/src/opus-$SDK"
+	tar xzf "$OUT/src/opus.tgz" -C "$OUT/src/opus-$SDK" --strip-components=1
+	cmake -S "$OUT/src/opus-$SDK" -B "$OUT/src/opus-$SDK/b" "${CM[@]}" \
+		-DCMAKE_INSTALL_PREFIX="$P/opus" -DBUILD_SHARED_LIBS=OFF -DOPUS_BUILD_PROGRAMS=OFF \
+		-DOPUS_BUILD_TESTING=OFF -DOPUS_INSTALL_PKG_CONFIG_MODULE=OFF -DOPUS_INSTALL_CMAKE_CONFIG_MODULE=OFF
+	cmake --build "$OUT/src/opus-$SDK/b" --target install -j"$JOBS" > /dev/null
+	echo "::endgroup::"
+
 	echo "::group::chiaki-lib ($SDK)"
 	local B="$OUT/chiaki-$SDK"
 	export PKG_CONFIG_PATH="$P/libevent/lib/pkgconfig"
@@ -60,7 +71,7 @@ build_one() {
 	cmake -S "$ROOT" -B "$B" "${CM[@]}" \
 		-DCHIAKI_ENABLE_TESTS=OFF -DCHIAKI_ENABLE_CLI=OFF -DCHIAKI_ENABLE_GUI=OFF -DCHIAKI_ENABLE_CAUNOI=OFF \
 		-DCHIAKI_ENABLE_SETSU=OFF -DCHIAKI_ENABLE_STEAMDECK_NATIVE=OFF -DCHIAKI_ENABLE_STEAM_SHORTCUT=OFF \
-		-DCHIAKI_ENABLE_FFMPEG_DECODER=OFF -DCHIAKI_ENABLE_PI_DECODER=OFF -DCHIAKI_LIB_ENABLE_OPUS=OFF \
+		-DCHIAKI_ENABLE_FFMPEG_DECODER=OFF -DCHIAKI_ENABLE_PI_DECODER=OFF -DCHIAKI_LIB_ENABLE_OPUS=ON -DOpus_INCLUDE_DIRS="$P/opus/include" -DOpus_LIBRARIES="$P/opus/lib/libopus.a" \
 		-DCHIAKI_ENABLE_SPEEX=OFF -DCHIAKI_USE_SYSTEM_JERASURE=OFF -DCHIAKI_USE_SYSTEM_NANOPB=OFF \
 		-DCHIAKI_USE_SYSTEM_CURL=OFF -DCHIAKI_LIB_JSONC_EXTERNAL_PROJECT=ON -DCHIAKI_LIB_MINIUPNPC_EXTERNAL_PROJECT=ON \
 		-DOPENSSL_ROOT_DIR="$P/openssl" -DOPENSSL_USE_STATIC_LIBS=ON \
@@ -79,6 +90,7 @@ build_one() {
 	ar rcs "$B/libcau_noi_ios.a" "$B/cau_noi_ios.o"
 	local LIBS=("$B/libcau_noi_ios.a")
 	while IFS= read -r f; do LIBS+=("$f"); done < <(find "$B" -name "*.a" ! -name "libcau_noi_ios.a" ! -path "*/CMakeFiles/*" | sort)
+	LIBS+=("$P/opus/lib/libopus.a")
 	LIBS+=("$P/openssl/lib/libssl.a" "$P/openssl/lib/libcrypto.a" "$P/libevent/lib/libevent.a")
 	[ -f "$P/libevent/lib/libevent_pthreads.a" ] && LIBS+=("$P/libevent/lib/libevent_pthreads.a")
 	printf '  gop: %s\n' "${LIBS[@]}"

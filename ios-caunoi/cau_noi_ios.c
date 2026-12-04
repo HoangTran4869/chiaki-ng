@@ -1,11 +1,17 @@
 // Cau noi chiaki-ng cho ung dung iPhone "Dich Phu De Game" - AGPL-3.0
 #include "cau_noi_ios.h"
 
+#include <chiaki/config.h>
 #include <chiaki/common.h>
 #include <chiaki/log.h>
 #include <chiaki/regist.h>
 #include <chiaki/session.h>
 #include <chiaki/discovery.h>
+#include <chiaki/controller.h>
+#include <chiaki/remote/holepunch.h>
+#if CHIAKI_LIB_ENABLE_OPUS
+#include <chiaki/opusdecoder.h>
+#endif
 
 #include <arpa/inet.h>
 #include <ifaddrs.h>
@@ -156,6 +162,15 @@ typedef struct
 	cn_ham_hinh hinh;
 	cn_ham_su_kien su_kien;
 	void *user;
+	// 1.1.10: choi tu xa qua PSN - am thanh game + tay cam
+	bool tu_xa;
+	cn_ham_am_thanh am_thanh;
+	ChiakiControllerState tay_cam;
+#if CHIAKI_LIB_ENABLE_OPUS
+	ChiakiOpusDecoder opus;
+	bool co_opus;
+#endif
+	uint32_t kenh, tan_so;
 } Phien;
 
 static bool hinh_cb(uint8_t *buf, size_t buf_size, int32_t frames_lost, bool frame_recovered, void *user)
@@ -269,6 +284,10 @@ void cn_ngat(void *phien)
 	chiaki_session_stop(&p->session);
 	chiaki_session_join(&p->session);
 	chiaki_session_fini(&p->session);
+#if CHIAKI_LIB_ENABLE_OPUS
+	if(p->co_opus)
+		chiaki_opus_decoder_fini(&p->opus);
+#endif
 	free(p);
 }
 
@@ -379,4 +398,209 @@ int cn_tim_ps5(int mili_giay, cn_ham_thay_may thay, void *user)
 	if(so_loi)
 		CHIAKI_LOGI(&g_log, "Tim PS5: %d dia chi khong gui duoc (binh thuong voi dia chi trong)", so_loi);
 	return 0;
+}
+
+// ================================================================ 1.1.10: CHOI TU XA KHAC MANG (PSN)
+// Theo dung luong cua chiaki-ng GUI (gui/src/streamsession.cpp + qmlbackend.cpp):
+// holepunch_session_init -> upnp_discover -> session_create -> create_offer -> session_start(duid) -> punch_hole(CTRL)
+// -> chiaki_session_init (holepunch_session + psn_account_id) -> start. Thu vien tu dang ky + tu duc lo DATA.
+
+int cn_ds_ps5_psn(const char *token, cn_ham_ps5_psn thay, void *user, char *loi, size_t loi_size)
+{
+	ChiakiHolepunchDeviceInfo *ds = NULL;
+	size_t n = 0;
+	ChiakiErrorCode err = chiaki_holepunch_list_devices(token, CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5, &ds, &n, &g_log);
+	if(err != CHIAKI_ERR_SUCCESS)
+	{
+		snprintf(loi, loi_size, "%s", chiaki_error_string(err));
+		return err == CHIAKI_ERR_HTTP_NONOK ? 2 : 1;
+	}
+	for(size_t i = 0; i < n; i++)
+	{
+		char hex[65];
+		byte_sang_hex(ds[i].device_uid, sizeof(ds[i].device_uid), hex);
+		char ten[33];
+		memcpy(ten, ds[i].device_name, 32);
+		ten[32] = 0;
+		if(thay)
+			thay(hex, ten, ds[i].remoteplay_enabled, user);
+	}
+	if(ds)
+		chiaki_holepunch_free_device_list(&ds);
+	return 0;
+}
+
+#if CHIAKI_LIB_ENABLE_OPUS
+static void am_cai_dat_cb(uint32_t channels, uint32_t rate, void *user)
+{
+	Phien *p = user;
+	p->kenh = channels;
+	p->tan_so = rate;
+}
+
+static void am_khung_cb(int16_t *buf, size_t samples_count, void *user)
+{
+	Phien *p = user;
+	if(p->am_thanh && p->kenh > 0)
+		p->am_thanh(buf, samples_count, (int)p->kenh, (int)p->tan_so, p->user);
+}
+#endif
+
+
+void *cn_ket_noi_psn(const char *token, const char *duid_hex, const uint8_t tai_khoan[8], int fps, int do_phan_giai,
+		int bitrate, cn_ham_hinh hinh, cn_ham_am_thanh am_thanh, cn_ham_su_kien su_kien, void *user,
+		int *ma_loi, char *loi, size_t loi_size)
+{
+	*ma_loi = 0;
+	uint8_t duid[32];
+	if(hex_sang_byte(duid_hex, duid, sizeof(duid)) != 0)
+	{
+		*ma_loi = CN_LOI_KHAC;
+		snprintf(loi, loi_size, "Mã PS5 không hợp lệ");
+		return NULL;
+	}
+	Phien *p = calloc(1, sizeof(Phien));
+	if(!p)
+		return NULL;
+	p->hinh = hinh;
+	p->su_kien = su_kien;
+	p->user = user;
+	p->tu_xa = true;
+	p->am_thanh = am_thanh;
+	chiaki_controller_state_set_idle(&p->tay_cam);
+
+	ChiakiHolepunchSession hp = chiaki_holepunch_session_init(token, &g_log);
+	if(!hp)
+	{
+		*ma_loi = CN_LOI_KHAC;
+		snprintf(loi, loi_size, "Không khởi tạo được kết nối PSN");
+		free(p);
+		return NULL;
+	}
+	if(su_kien) su_kien(CN_SK_TIEN_DO, "1", user);   // dang mo duong qua Internet
+	ChiakiErrorCode err = chiaki_holepunch_upnp_discover(hp);
+	if(err != CHIAKI_ERR_SUCCESS)
+		CHIAKI_LOGW(&g_log, "TU XA: khong thay UPnP (%s) - van thu tiep", chiaki_error_string(err));
+	int buoc_loi = CN_LOI_PSN_HET_HAN;
+	err = chiaki_holepunch_session_create(hp);
+	if(err == CHIAKI_ERR_SUCCESS)
+	{
+		buoc_loi = CN_LOI_KHAC;
+		err = holepunch_session_create_offer(hp);
+	}
+	if(err == CHIAKI_ERR_SUCCESS)
+	{
+		if(su_kien) su_kien(CN_SK_TIEN_DO, "2", user);   // dang danh thuc / goi PS5
+		buoc_loi = CN_LOI_KHONG_DANH_THUC;
+		err = chiaki_holepunch_session_start(hp, duid, CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5);
+	}
+	if(err == CHIAKI_ERR_SUCCESS)
+	{
+		if(su_kien) su_kien(CN_SK_TIEN_DO, "3", user);   // dang duc lo ket noi
+		buoc_loi = CN_LOI_HOLEPUNCH;
+		err = chiaki_holepunch_session_punch_hole(hp, CHIAKI_HOLEPUNCH_PORT_TYPE_CTRL);
+	}
+	if(err != CHIAKI_ERR_SUCCESS)
+	{
+		// tao phien PSN bi tu choi (HTTP) = ma dang nhap het han; buoc khac -> theo buoc dang lam
+		*ma_loi = (buoc_loi == CN_LOI_PSN_HET_HAN && err != CHIAKI_ERR_HTTP_NONOK) ? CN_LOI_KHAC : buoc_loi;
+		snprintf(loi, loi_size, "%s", chiaki_error_string(err));
+		chiaki_holepunch_session_fini(hp);
+		free(p);
+		return NULL;
+	}
+
+	ChiakiConnectInfo *ci = &p->ci;
+	ci->ps5 = true;
+	ci->host = NULL;
+	memcpy(ci->psn_account_id, tai_khoan, CHIAKI_PSN_ACCOUNT_ID_SIZE);
+	chiaki_connect_video_profile_preset(&ci->video_profile,
+		do_phan_giai >= 1080 ? CHIAKI_VIDEO_RESOLUTION_PRESET_1080p : CHIAKI_VIDEO_RESOLUTION_PRESET_720p,
+		fps >= 60 ? CHIAKI_VIDEO_FPS_PRESET_60 : CHIAKI_VIDEO_FPS_PRESET_30);
+	if(bitrate > 0)
+		ci->video_profile.bitrate = (unsigned)bitrate;
+	ci->video_profile.codec = CHIAKI_CODEC_H264;
+	ci->video_profile_auto_downgrade = true;
+	ci->enable_keyboard = false;
+	ci->enable_dualsense = false;
+#if CHIAKI_LIB_ENABLE_OPUS
+	ci->audio_video_disabled = am_thanh ? CHIAKI_NONE_DISABLED : CHIAKI_AUDIO_DISABLED;
+#else
+	ci->audio_video_disabled = CHIAKI_AUDIO_DISABLED;
+#endif
+	ci->auto_regist = false;
+	ci->holepunch_session = hp;
+	ci->packet_loss_max = 0.05;
+	ci->enable_idr_on_fec_failure = true;
+
+	err = chiaki_session_init(&p->session, ci, &g_log);
+	if(err != CHIAKI_ERR_SUCCESS)
+	{
+		*ma_loi = CN_LOI_KHAC;
+		snprintf(loi, loi_size, "Không khởi tạo được phiên: %s", chiaki_error_string(err));
+		chiaki_holepunch_session_fini(hp);
+		free(p);
+		return NULL;
+	}
+	ChiakiCtrlDisplaySink sink;
+	memset(&sink, 0, sizeof(sink));
+	sink.user = p;
+	sink.cantdisplay_cb = khong_hien_cb;
+	chiaki_session_ctrl_set_display_sink(&p->session, &sink);
+	chiaki_session_set_event_cb(&p->session, su_kien_cb, p);
+	chiaki_session_set_video_sample_cb(&p->session, hinh_cb, p);
+#if CHIAKI_LIB_ENABLE_OPUS
+	if(am_thanh)
+	{
+		chiaki_opus_decoder_init(&p->opus, &g_log);
+		p->co_opus = true;
+		chiaki_opus_decoder_set_cb(&p->opus, am_cai_dat_cb, am_khung_cb, p);
+		ChiakiAudioSink as;
+		chiaki_opus_decoder_get_sink(&p->opus, &as);
+		chiaki_session_set_audio_sink(&p->session, &as);
+	}
+#endif
+	if(su_kien) su_kien(CN_SK_TIEN_DO, "4", user);   // dang vao PS5
+	err = chiaki_session_start(&p->session);
+	if(err != CHIAKI_ERR_SUCCESS)
+	{
+		*ma_loi = CN_LOI_KHAC;
+		snprintf(loi, loi_size, "Không kết nối được: %s", chiaki_error_string(err));
+		chiaki_session_fini(&p->session);   // giai phong ca holepunch_session
+#if CHIAKI_LIB_ENABLE_OPUS
+		if(p->co_opus)
+			chiaki_opus_decoder_fini(&p->opus);
+#endif
+		free(p);
+		return NULL;
+	}
+	return p;
+}
+
+void cn_tay_cam(void *phien, uint32_t nut, uint8_t l2, uint8_t r2, int16_t lx, int16_t ly, int16_t rx, int16_t ry)
+{
+	Phien *p = phien;
+	if(!p || !p->tu_xa)
+		return;
+	p->tay_cam.buttons = nut;
+	p->tay_cam.l2_state = l2;
+	p->tay_cam.r2_state = r2;
+	p->tay_cam.left_x = lx;
+	p->tay_cam.left_y = ly;
+	p->tay_cam.right_x = rx;
+	p->tay_cam.right_y = ry;
+	chiaki_session_set_controller_state(&p->session, &p->tay_cam);
+}
+
+void cn_so_do(void *phien, int *ping_ms, double *mat_goi, double *bitrate_mbps)
+{
+	Phien *p = phien;
+	if(ping_ms) *ping_ms = 0;
+	if(mat_goi) *mat_goi = 0;
+	if(bitrate_mbps) *bitrate_mbps = 0;
+	if(!p)
+		return;
+	if(ping_ms) *ping_ms = (int)(p->session.rtt_us / 1000);
+	if(mat_goi) *mat_goi = p->session.stream_connection.congestion_control.packet_loss;
+	if(bitrate_mbps) *bitrate_mbps = p->session.stream_connection.measured_bitrate;
 }

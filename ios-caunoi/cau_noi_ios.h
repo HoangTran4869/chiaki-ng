@@ -19,7 +19,17 @@ enum
 	CN_SK_KET_THUC = 2,        // phien ket thuc (chi_tiet = ly do)
 	CN_SK_BI_CHAN_HINH = 3,    // PS5 dang mo noi dung duoc bao ve -> khong gui hinh
 	CN_SK_HET_CHAN_HINH = 4,
-	CN_SK_CAN_PIN = 5          // PS5 bat ma PIN dang nhap Choi tu xa (chua ho tro)
+	CN_SK_CAN_PIN = 5,         // PS5 bat ma PIN dang nhap Choi tu xa (chua ho tro)
+	CN_SK_TIEN_DO = 6          // 1.1.10 choi tu xa: buoc ket noi (chi_tiet = "1".."4")
+};
+
+// 1.1.10: ma loi khi choi tu xa qua PSN
+enum
+{
+	CN_LOI_KHAC = 1,
+	CN_LOI_HOLEPUNCH = 2,          // mang khong duc lo duoc (goi y bat UPnP)
+	CN_LOI_KHONG_DANH_THUC = 3,    // PS5 khong tra loi / khong danh thuc duoc
+	CN_LOI_PSN_HET_HAN = 4         // ma dang nhap PSN het han
 };
 
 typedef void (*cn_ham_nhat_ky)(int muc, const char *tin, void *user);
@@ -54,6 +64,23 @@ void cn_ngat(void *phien);
 // Moi may tra loi -> goi `thay` (co the goi nhieu lan cho cung 1 may).
 typedef void (*cn_ham_thay_may)(const char *ip, const char *ten, const char *loai, const char *trang_thai, void *user);
 int cn_tim_ps5(int mili_giay, cn_ham_thay_may thay, void *user);
+
+// ---------------------------------------------------------------- 1.1.10: choi tu xa khac mang (PSN)
+// PCM 16-bit xen ke kenh (so_mau = so mau moi kenh). Chi dung trong luc goi.
+typedef void (*cn_ham_am_thanh)(const int16_t *pcm, size_t so_mau, int so_kenh, int tan_so, void *user);
+typedef void (*cn_ham_ps5_psn)(const char *duid_hex, const char *ten, bool bat_choi_tu_xa, void *user);
+// liet ke PS5 gan voi tai khoan PSN (chan, goi o luong phu). 0 = ok, 2 = ma PSN bi tu choi (het han), 1 = loi khac
+int cn_ds_ps5_psn(const char *token, cn_ham_ps5_psn thay, void *user, char *loi, size_t loi_size);
+// mo phien qua Internet (chan toi khi duc lo xong, goi o luong phu). NULL = loi (ma_loi = CN_LOI_*)
+// do_phan_giai: 720 / 1080; bitrate kbps (0 = mac dinh)
+void *cn_ket_noi_psn(const char *token, const char *duid_hex, const uint8_t tai_khoan[8], int fps, int do_phan_giai,
+		int bitrate, cn_ham_hinh hinh, cn_ham_am_thanh am_thanh, cn_ham_su_kien su_kien, void *user,
+		int *ma_loi, char *loi, size_t loi_size);
+// gui trang thai tay cam (chi phien tu xa). nut = bitmask kieu chiaki (CROSS=1, MOON=2, BOX=4, PYRAMID=8, trai=16, phai=32,
+// len=64, xuong=128, L1=256, R1=512, L3=1024, R3=2048, OPTIONS=4096, SHARE=8192, TOUCHPAD=16384, PS=32768)
+void cn_tay_cam(void *phien, uint32_t nut, uint8_t l2, uint8_t r2, int16_t lx, int16_t ly, int16_t rx, int16_t ry);
+// so do: ping (ms), ti le mat goi 0..1, bitrate do duoc (Mbps)
+void cn_so_do(void *phien, int *ping_ms, double *mat_goi, double *bitrate_mbps);
 
 #ifdef __cplusplus
 }
