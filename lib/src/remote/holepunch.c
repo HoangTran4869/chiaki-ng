@@ -467,6 +467,10 @@ CHIAKI_EXPORT void chiaki_holepunch_set_ca_file(const char *path)
     free(g_chiaki_ca_file);
     g_chiaki_ca_file = (path && *path) ? strdup(path) : NULL;
 }
+CHIAKI_EXPORT const char *chiaki_holepunch_ca_file_path(void)
+{
+    return g_chiaki_ca_file;
+}
 CHIAKI_EXPORT void chiaki_holepunch_curl_ca(void *curl)
 {
     if(curl && g_chiaki_ca_file)
@@ -2266,6 +2270,8 @@ ws_connect_attempt:
             else {
                 const char *ca_path = NULL;
                 CURLcode ca_info_res = curl_easy_getinfo(curl, CURLINFO_CAINFO, &ca_path);
+                if(ca_info_res == CURLE_OK && !ca_path)
+                    ca_path = chiaki_holepunch_ca_file_path();   // iOS: tep chung chi goc cua ung dung
                 FILE *ca_file = ca_path ? fopen(ca_path, "rb") : NULL;
                 if(ca_info_res == CURLE_OK && (!ca_path || ca_file))
                     aia_blob = chiaki_aia_blob_with_ca(ca_file, &aia_blob_len);

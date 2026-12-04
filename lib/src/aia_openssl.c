@@ -2,6 +2,8 @@
 #include "aia.h"
 
 #include <curl/curl.h>
+
+const char *chiaki_holepunch_ca_file_path(void);   // remote/holepunch.c (iOS: tep chung chi goc)
 #include <stdio.h>
 
 #include <openssl/bio.h>
@@ -98,6 +100,8 @@ void *chiaki_aia_trust_store(CURL *connection)
 		return store;
 	}
 #endif
+	if(!file && !path)
+		file = chiaki_holepunch_ca_file_path();   // iOS: khong co kho mac dinh -> dung tep chung chi goc ung dung dua vao
 	if((!file && !path) || X509_STORE_load_locations(store, file, path) != 1)
 		goto error;
 	return store;

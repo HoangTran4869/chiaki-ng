@@ -96,6 +96,7 @@ typedef enum chiaki_holepunch_port_type_t
 /** iOS: duong dan tep chung chi goc (PEM) cho moi ket noi HTTPS/WSS cua curl (NULL = mac dinh) */
 CHIAKI_EXPORT void chiaki_holepunch_set_ca_file(const char *path);
 CHIAKI_EXPORT void chiaki_holepunch_curl_ca(void *curl);
+CHIAKI_EXPORT const char *chiaki_holepunch_ca_file_path(void);
 
 CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_list_devices(
     const char* psn_oauth2_token,
