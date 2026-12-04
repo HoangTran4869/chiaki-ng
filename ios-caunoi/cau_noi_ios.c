@@ -203,6 +203,11 @@ static void su_kien_cb(ChiakiEvent *event, void *user)
 					event->quit.reason_str ? event->quit.reason_str : "");
 			p->su_kien(CN_SK_KET_THUC, ly_do, p->user);
 			break;
+		case CHIAKI_EVENT_RUMBLE:
+			// 1.1.10: PS5 rung tay cam -> "trai,phai" (0..255)
+			snprintf(ly_do, sizeof(ly_do), "%u,%u", (unsigned)event->rumble.left, (unsigned)event->rumble.right);
+			p->su_kien(CN_SK_RUNG, ly_do, p->user);
+			break;
 		default:
 			break;
 	}
@@ -410,6 +415,12 @@ void cn_nhat_ky_chi_tiet(bool bat)
 	g_log.level_mask = bat ? CHIAKI_LOG_ALL : (CHIAKI_LOG_ALL & ~CHIAKI_LOG_VERBOSE);
 }
 
+static bool g_bo_upnp = false;
+void cn_bo_upnp(bool bo)
+{
+	g_bo_upnp = bo;
+}
+
 void cn_dat_ca(const char *duong_dan)
 {
 	chiaki_holepunch_set_ca_file(duong_dan);
@@ -489,9 +500,16 @@ void *cn_ket_noi_psn(const char *token, const char *duid_hex, const uint8_t tai_
 		return NULL;
 	}
 	if(su_kien) su_kien(CN_SK_TIEN_DO, "1", user);   // dang mo duong qua Internet
-	ChiakiErrorCode err = chiaki_holepunch_upnp_discover(hp);
-	if(err != CHIAKI_ERR_SUCCESS)
-		CHIAKI_LOGW(&g_log, "TU XA: khong thay UPnP (%s) - van thu tiep", chiaki_error_string(err));
+	ChiakiErrorCode err = CHIAKI_ERR_SUCCESS;
+	// 1.1.10: dang dung 4G/5G thi khong co UPnP -> bo qua cho nhanh (~2 giay)
+	if(g_bo_upnp)
+		CHIAKI_LOGI(&g_log, "TU XA: mang di dong -> bo qua tim UPnP");
+	else
+	{
+		err = chiaki_holepunch_upnp_discover(hp);
+		if(err != CHIAKI_ERR_SUCCESS)
+			CHIAKI_LOGW(&g_log, "TU XA: khong thay UPnP (%s) - van thu tiep", chiaki_error_string(err));
+	}
 	int buoc_loi = CN_LOI_PSN_HET_HAN;
 	err = chiaki_holepunch_session_create(hp);
 	if(err == CHIAKI_ERR_SUCCESS)

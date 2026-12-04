@@ -20,7 +20,8 @@ enum
 	CN_SK_BI_CHAN_HINH = 3,    // PS5 dang mo noi dung duoc bao ve -> khong gui hinh
 	CN_SK_HET_CHAN_HINH = 4,
 	CN_SK_CAN_PIN = 5,         // PS5 bat ma PIN dang nhap Choi tu xa (chua ho tro)
-	CN_SK_TIEN_DO = 6          // 1.1.10 choi tu xa: buoc ket noi (chi_tiet = "1".."4")
+	CN_SK_TIEN_DO = 6,         // 1.1.10 choi tu xa: buoc ket noi (chi_tiet = "1".."4")
+	CN_SK_RUNG = 7             // 1.1.10 PS5 rung tay cam (chi_tiet = "trai,phai" 0..255)
 };
 
 // 1.1.10: ma loi khi choi tu xa qua PSN
@@ -72,6 +73,8 @@ typedef void (*cn_ham_am_thanh)(const int16_t *pcm, size_t so_mau, int so_kenh, 
 typedef void (*cn_ham_ps5_psn)(const char *duid_hex, const char *ten, bool bat_choi_tu_xa, void *user);
 // tep chung chi goc (PEM) cho ket noi HTTPS toi PSN (iPhone khong co kho mac dinh cho OpenSSL). Goi 1 lan sau cn_khoi_dong.
 void cn_dat_ca(const char *duong_dan);
+// 1.1.10: true = dang dung mang di dong -> bo qua buoc tim UPnP (nhanh hon ~2 giay)
+void cn_bo_upnp(bool bo);
 // bat / tat nhat ky chi tiet (VERBOSE) - dung luc ket noi tu xa de do loi PSN
 void cn_nhat_ky_chi_tiet(bool bat);
 // liet ke PS5 gan voi tai khoan PSN (chan, goi o luong phu). 0 = ok, 2 = ma PSN bi tu choi (het han), 1 = loi khac
