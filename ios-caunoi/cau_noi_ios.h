@@ -86,6 +86,8 @@ void *cn_ket_noi_psn(const char *token, const char *duid_hex, const uint8_t tai_
 		int *ma_loi, char *loi, size_t loi_size);
 // gui trang thai tay cam (chi phien tu xa). nut = bitmask kieu chiaki (CROSS=1, MOON=2, BOX=4, PYRAMID=8, trai=16, phai=32,
 // len=64, xuong=128, L1=256, R1=512, L3=1024, R3=2048, OPTIONS=4096, SHARE=8192, TOUCHPAD=16384, PS=32768)
+// build 156: xin PS5 gui khung hinh day du
+void cn_xin_idr(void *phien);
 void cn_tay_cam(void *phien, uint32_t nut, uint8_t l2, uint8_t r2, int16_t lx, int16_t ly, int16_t rx, int16_t ry);
 // so do: ping (ms), ti le mat goi 0..1, bitrate do duoc (Mbps)
 void cn_so_do(void *phien, int *ping_ms, double *mat_goi, double *bitrate_mbps);

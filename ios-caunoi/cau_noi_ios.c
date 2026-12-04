@@ -617,6 +617,15 @@ void *cn_ket_noi_psn(const char *token, const char *duid_hex, const uint8_t tai_
 	return p;
 }
 
+// build 156: xin PS5 gui khung hinh day du (quay lai tu nen: bo giai ma can khung moi)
+void cn_xin_idr(void *phien)
+{
+	Phien *p = phien;
+	if(!p)
+		return;
+	chiaki_session_request_idr(&p->session);
+}
+
 void cn_tay_cam(void *phien, uint32_t nut, uint8_t l2, uint8_t r2, int16_t lx, int16_t ly, int16_t rx, int16_t ry)
 {
 	Phien *p = phien;
