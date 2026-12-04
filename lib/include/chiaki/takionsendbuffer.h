@@ -31,6 +31,9 @@ typedef struct chiaki_takion_send_buffer_t
 	ChiakiCond cond;
 	bool should_stop;
 	ChiakiThread thread;
+
+	// DichGame iOS 1.1.10: ping do lien tuc (ms, trung binh truot) tu goi tin cay gui 1 lan da duoc PS5 bao nhan. 0 = chua co
+	volatile uint64_t rtt_gan_ms;
 } ChiakiTakionSendBuffer;
 
 

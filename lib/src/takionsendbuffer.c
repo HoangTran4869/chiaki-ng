@@ -39,6 +39,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_send_buffer_init(ChiakiTakionSendBuf
 		return CHIAKI_ERR_MEMORY;
 	send_buffer->packets_size = size;
 	send_buffer->packets_count = 0;
+	send_buffer->rtt_gan_ms = 0;
 
 	send_buffer->should_stop = false;
 
@@ -145,6 +146,14 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_send_buffer_ack(ChiakiTakionSendBuff
 		{
 			if(acked_seq_nums && acked_seq_nums_count)
 				acked_seq_nums[(*acked_seq_nums_count)++] = send_buffer->packets[i].seq_num;
+
+			// DichGame iOS: goi gui dung 1 lan, PS5 bao nhan dung so nay -> 1 mau ping
+			if(send_buffer->packets[i].seq_num == seq_num && send_buffer->packets[i].tries == 0)
+			{
+				uint64_t mau = chiaki_time_now_monotonic_ms() - send_buffer->packets[i].last_send_ms;
+				if(mau < 5000)
+					send_buffer->rtt_gan_ms = send_buffer->rtt_gan_ms ? (send_buffer->rtt_gan_ms * 3 + mau) / 4 : mau;
+			}
 
 			free(send_buffer->packets[i].buf);
 			if(shift_start == SIZE_MAX)

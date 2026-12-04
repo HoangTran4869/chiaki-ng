@@ -570,7 +570,7 @@ void *cn_ket_noi_psn(const char *token, const char *duid_hex, const uint8_t tai_
 #endif
 	ci->auto_regist = false;
 	ci->holepunch_session = hp;
-	ci->packet_loss_max = 0.05;
+	ci->packet_loss_max = 0.20;      // build 155: choi tu xa bao dung muc mat goi (toi da 20%) -> PS5 tu ha chat luong khi mang yeu, it giat
 	ci->enable_idr_on_fec_failure = true;
 
 	err = chiaki_session_init(&p->session, ci, &g_log);
@@ -640,7 +640,9 @@ void cn_so_do(void *phien, int *ping_ms, double *mat_goi, double *bitrate_mbps)
 	if(bitrate_mbps) *bitrate_mbps = 0;
 	if(!p)
 		return;
-	if(ping_ms) *ping_ms = (int)(p->session.rtt_us / 1000);
+	// build 155: ping do lien tuc (goi tin cay PS5 bao nhan); chua co mau thi dung so do luc vao
+	uint64_t gan = p->session.stream_connection.takion.send_buffer.rtt_gan_ms;
+	if(ping_ms) *ping_ms = gan > 0 ? (int)gan : (int)(p->session.rtt_us / 1000);
 	if(mat_goi) *mat_goi = p->session.stream_connection.congestion_control.packet_loss;
 	if(bitrate_mbps) *bitrate_mbps = p->session.stream_connection.measured_bitrate;
 }
