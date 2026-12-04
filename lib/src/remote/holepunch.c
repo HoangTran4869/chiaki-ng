@@ -2176,6 +2176,16 @@ static int websocket_transfer_progress(void *user, curl_off_t total_down, curl_o
     return chiaki_aia_should_stop(user) ? 1 : 0;
 }
 
+static size_t ws_ghi_header_cb(char *buf, size_t size, size_t n, void *user)
+{
+    size_t len = size * n;
+    ChiakiLog *log = user;
+    bool bo = len >= 10 && (buf[0] == 's' || buf[0] == 'S') && (buf[3] == '-');   // bo "Set-Cookie"
+    if(len > 2 && len < 400 && !bo)
+        CHIAKI_LOGI(log, "ws tra loi: %.*s", (int)(len > 2 ? len - 2 : len), buf);
+    return len;
+}
+
 static void* websocket_thread_func(void *user) {
     Session* session = (Session*) user;
     ChiakiAiaControl recovery_control = {
@@ -2213,6 +2223,12 @@ static void* websocket_thread_func(void *user) {
     headers = curl_slist_append(headers, "X-PSN-RECONNECTION: false");
 
     CURLcode res = curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+    // iOS (Dich Phu De Game): ghi dong tra loi cua may chu khi bat tay websocket (de biet ly do 403)
+    if(chiaki_holepunch_ca_file_path())
+    {
+        curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, ws_ghi_header_cb);
+        curl_easy_setopt(curl, CURLOPT_HEADERDATA, session->log);
+    }
     if(res != CURLE_OK)
         CHIAKI_LOGW(session->log, "websocket_thread_func: CURL setopt CURLOPT_HTTPHEADER failed with CURL error %s", curl_easy_strerror(res));
     res = curl_easy_setopt(curl, CURLOPT_SHARE, session->curl_share);
