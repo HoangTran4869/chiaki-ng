@@ -75,6 +75,9 @@ typedef void (*cn_ham_ps5_psn)(const char *duid_hex, const char *ten, bool bat_c
 void cn_dat_ca(const char *duong_dan);
 // 1.1.10: true = dang dung mang di dong -> bo qua buoc tim UPnP (nhanh hon ~2 giay)
 void cn_bo_upnp(bool bo);
+// 1.1.11: chuan bi san phien PSN (goi o luong nen khi mo man choi tu xa) / bo phien chuan bi (roi man)
+void cn_chuan_bi_psn(const char *token);
+void cn_bo_chuan_bi_psn(void);
 // bat / tat nhat ky chi tiet (VERBOSE) - dung luc ket noi tu xa de do loi PSN
 void cn_nhat_ky_chi_tiet(bool bat);
 // liet ke PS5 gan voi tai khoan PSN (chan, goi o luong phu). 0 = ok, 2 = ma PSN bi tu choi (het han), 1 = loi khac

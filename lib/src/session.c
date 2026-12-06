@@ -523,7 +523,10 @@ static void *session_thread_func(void *arg)
 	if(err != CHIAKI_ERR_SUCCESS)
 		QUIT(quit);
 
-	err = chiaki_cond_timedwait_pred(&session->state_cond, &session->state_mutex, SESSION_EXPECT_CTRL_START_MS, session_check_state_pred_ctrl_start, session);
+	// DichGame iOS 1.1.11: choi tu xa (rudp) - PS5 chi gui session id SAU khi duc lo kenh hinh -> truoc day luon cho het 10 giay.
+	// Cho ngan 1 giay roi duc lo kenh hinh; session id den sau van duoc bat o lan cho phia duoi (sau khi duc lo).
+	err = chiaki_cond_timedwait_pred(&session->state_cond, &session->state_mutex,
+		session->rudp ? 1000 : SESSION_EXPECT_CTRL_START_MS, session_check_state_pred_ctrl_start, session);
 	CHECK_STOP(quit_ctrl);
 
 	if(session->ctrl_failed)
