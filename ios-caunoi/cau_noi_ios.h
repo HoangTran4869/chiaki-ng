@@ -58,6 +58,11 @@ int cn_ghep_doi(const char *ip, const uint8_t tai_khoan[8], uint32_t ma_pin, boo
 void *cn_ket_noi(const char *ip, const char *regist_key_hex, const char *morning_hex, bool ps4, int fps,
 		cn_ham_hinh hinh, cn_ham_su_kien su_kien, void *user, char *loi, size_t loi_size);
 
+// 23/12: nhu cn_ket_noi nhung xin them TIENG GAME (PCM, xem cn_ham_am_thanh ben duoi). am_thanh = NULL -> khong tieng.
+typedef void (*cn_ham_am_thanh)(const int16_t *pcm, size_t so_mau, int so_kenh, int tan_so, void *user);
+void *cn_ket_noi_tieng(const char *ip, const char *regist_key_hex, const char *morning_hex, bool ps4, int fps,
+		cn_ham_hinh hinh, cn_ham_am_thanh am_thanh, cn_ham_su_kien su_kien, void *user, char *loi, size_t loi_size);
+
 // dong phien (chan toi khi xong)
 void cn_ngat(void *phien);
 
@@ -69,7 +74,6 @@ int cn_tim_ps5(int mili_giay, cn_ham_thay_may thay, void *user);
 
 // ---------------------------------------------------------------- 1.1.10: choi tu xa khac mang (PSN)
 // PCM 16-bit xen ke kenh (so_mau = so mau moi kenh). Chi dung trong luc goi.
-typedef void (*cn_ham_am_thanh)(const int16_t *pcm, size_t so_mau, int so_kenh, int tan_so, void *user);
 typedef void (*cn_ham_ps5_psn)(const char *duid_hex, const char *ten, bool bat_choi_tu_xa, void *user);
 // tep chung chi goc (PEM) cho ket noi HTTPS toi PSN (iPhone khong co kho mac dinh cho OpenSSL). Goi 1 lan sau cn_khoi_dong.
 void cn_dat_ca(const char *duong_dan);

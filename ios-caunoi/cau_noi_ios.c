@@ -222,8 +222,11 @@ static void khong_hien_cb(void *user, bool khong_hien)
 		p->su_kien(khong_hien ? CN_SK_BI_CHAN_HINH : CN_SK_HET_CHAN_HINH, "", p->user);
 }
 
-void *cn_ket_noi(const char *ip, const char *regist_key_hex, const char *morning_hex, bool ps4, int fps,
-		cn_ham_hinh hinh, cn_ham_su_kien su_kien, void *user, char *loi, size_t loi_size)
+static void am_gan(Phien *p);
+
+// phien choi O NHA. am_thanh = NULL -> khong xin tieng (nhu truoc)
+static void *ket_noi_nha(const char *ip, const char *regist_key_hex, const char *morning_hex, bool ps4, int fps,
+		cn_ham_hinh hinh, cn_ham_am_thanh am_thanh, cn_ham_su_kien su_kien, void *user, char *loi, size_t loi_size)
 {
 	Phien *p = calloc(1, sizeof(Phien));
 	if(!p)
@@ -231,6 +234,7 @@ void *cn_ket_noi(const char *ip, const char *regist_key_hex, const char *morning
 	snprintf(p->ip, sizeof(p->ip), "%s", ip);
 	p->hinh = hinh;
 	p->su_kien = su_kien;
+	p->am_thanh = am_thanh;
 	p->user = user;
 
 	ChiakiConnectInfo *ci = &p->ci;
@@ -251,7 +255,11 @@ void *cn_ket_noi(const char *ip, const char *regist_key_hex, const char *morning
 	ci->video_profile_auto_downgrade = true;
 	ci->enable_keyboard = false;
 	ci->enable_dualsense = false;
+#if CHIAKI_LIB_ENABLE_OPUS
+	ci->audio_video_disabled = am_thanh ? CHIAKI_NONE_DISABLED : CHIAKI_AUDIO_DISABLED;
+#else
 	ci->audio_video_disabled = CHIAKI_AUDIO_DISABLED;
+#endif
 	ci->auto_regist = false;
 	ci->holepunch_session = NULL;
 	ci->packet_loss_max = 0.05;
@@ -271,16 +279,33 @@ void *cn_ket_noi(const char *ip, const char *regist_key_hex, const char *morning
 	chiaki_session_ctrl_set_display_sink(&p->session, &sink);
 	chiaki_session_set_event_cb(&p->session, su_kien_cb, p);
 	chiaki_session_set_video_sample_cb(&p->session, hinh_cb, p);
+	am_gan(p);
 
 	err = chiaki_session_start(&p->session);
 	if(err != CHIAKI_ERR_SUCCESS)
 	{
 		snprintf(loi, loi_size, "Không kết nối được: %s", chiaki_error_string(err));
 		chiaki_session_fini(&p->session);
+#if CHIAKI_LIB_ENABLE_OPUS
+		if(p->co_opus)
+			chiaki_opus_decoder_fini(&p->opus);
+#endif
 		free(p);
 		return NULL;
 	}
 	return p;
+}
+
+void *cn_ket_noi(const char *ip, const char *regist_key_hex, const char *morning_hex, bool ps4, int fps,
+		cn_ham_hinh hinh, cn_ham_su_kien su_kien, void *user, char *loi, size_t loi_size)
+{
+	return ket_noi_nha(ip, regist_key_hex, morning_hex, ps4, fps, hinh, NULL, su_kien, user, loi, loi_size);
+}
+
+void *cn_ket_noi_tieng(const char *ip, const char *regist_key_hex, const char *morning_hex, bool ps4, int fps,
+		cn_ham_hinh hinh, cn_ham_am_thanh am_thanh, cn_ham_su_kien su_kien, void *user, char *loi, size_t loi_size)
+{
+	return ket_noi_nha(ip, regist_key_hex, morning_hex, ps4, fps, hinh, am_thanh, su_kien, user, loi, loi_size);
 }
 
 void cn_ngat(void *phien)
@@ -468,6 +493,22 @@ static void am_khung_cb(int16_t *buf, size_t samples_count, void *user)
 		p->am_thanh(buf, samples_count, (int)p->kenh, (int)p->tan_so, p->user);
 }
 #endif
+
+static void am_gan(Phien *p)
+{
+#if CHIAKI_LIB_ENABLE_OPUS
+	if(!p->am_thanh)
+		return;
+	chiaki_opus_decoder_init(&p->opus, &g_log);
+	p->co_opus = true;
+	chiaki_opus_decoder_set_cb(&p->opus, am_cai_dat_cb, am_khung_cb, p);
+	ChiakiAudioSink as;
+	chiaki_opus_decoder_get_sink(&p->opus, &as);
+	chiaki_session_set_audio_sink(&p->session, &as);
+#else
+	(void)p;
+#endif
+}
 
 
 // ---- 1.1.11: CHUAN BI SAN phien PSN (mo ket noi Sony + tao phien + hoi STUN) luc mo man choi tu xa.
