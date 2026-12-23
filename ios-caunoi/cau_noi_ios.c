@@ -323,6 +323,15 @@ void cn_ngat(void *phien)
 	free(p);
 }
 
+// 23/12: cho PS5 vao che do nghi. CHI goi khi phien DA NOI, truoc cn_ngat. 0 = da xep lenh gui.
+int cn_cho_nghi(void *phien)
+{
+	Phien *p = phien;
+	if(!p)
+		return -1;
+	return chiaki_session_goto_bed(&p->session) == CHIAKI_ERR_SUCCESS ? 0 : -1;
+}
+
 // ---------------------------------------------------------------- tim PS5 (hoi tung dia chi)
 
 typedef struct

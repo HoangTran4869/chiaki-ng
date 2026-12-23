@@ -66,6 +66,9 @@ void *cn_ket_noi_tieng(const char *ip, const char *regist_key_hex, const char *m
 // dong phien (chan toi khi xong)
 void cn_ngat(void *phien);
 
+// 23/12: cho PS5 vao che do nghi. CHI goi khi phien DA NOI (CN_SK da noi), truoc cn_ngat. 0 = da xep lenh gui.
+int cn_cho_nghi(void *phien);
+
 // Tim PS5 trong mang nha KHONG can quyen multicast: hoi rieng tung dia chi (x.x.x.1 -> .254)
 // cua moi mang IPv4 noi bo cua may. Chan khoang `mili_giay` (vd 2000) -> goi o luong phu.
 // Moi may tra loi -> goi `thay` (co the goi nhieu lan cho cung 1 may).
