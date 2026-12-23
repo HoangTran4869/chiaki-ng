@@ -1451,9 +1451,11 @@ static void takion_handle_packet_message_data(ChiakiTakion *takion, uint8_t *pac
 
 static void takion_handle_packet_message_data_ack(ChiakiTakion *takion, uint8_t flags, uint8_t *buf, size_t buf_size)
 {
-	if(buf_size != 0xc)
+	// DichGame 23/12: mang mat goi -> PS5 bao nhan kem cac khoang trong (gap ack / dup), goi dai hon 0xc.
+	// Vut ca goi nay thi hang cho gui day -> lenh xin hinh bi rot -> hinh dung. Van doc cumulative_seq_num de don hang cho.
+	if(buf_size < 0xc)
 	{
-		CHIAKI_LOGE(takion->log, "Takion received data ack with size %zx != %#x", buf_size, 0xc);
+		CHIAKI_LOGE(takion->log, "Takion received data ack with size %zx < %#x", buf_size, 0xc);
 		return;
 	}
 
@@ -1462,14 +1464,14 @@ static void takion_handle_packet_message_data_ack(ChiakiTakion *takion, uint8_t 
 	uint16_t gap_ack_blocks_count = ntohs(*((chiaki_unaligned_uint16_t *)(buf + 8)));
 	uint16_t dup_tsns_count = ntohs(*((chiaki_unaligned_uint16_t *)(buf + 0xa)));
 
-	if(buf_size != gap_ack_blocks_count * 4 + 0xc)
+	if(buf_size < (size_t)gap_ack_blocks_count * 4 + 0xc)
 	{
 		CHIAKI_LOGW(takion->log, "Takion received data ack with invalid gap_ack_blocks_count");
 		return;
 	}
 
 	if(dup_tsns_count != 0)
-		CHIAKI_LOGW(takion->log, "Takion received data ack with nonzero dup_tsns_count %#x", dup_tsns_count);
+		CHIAKI_LOGV(takion->log, "Takion received data ack with nonzero dup_tsns_count %#x", dup_tsns_count);
 
 	CHIAKI_LOGV(takion->log, "Takion received data ack with cumulative_seq_num = %#x, a_rwnd = %#x, gap_ack_blocks_count = %#x, dup_tsns_count = %#x",
 			cumulative_seq_num, a_rwnd, gap_ack_blocks_count, dup_tsns_count);
